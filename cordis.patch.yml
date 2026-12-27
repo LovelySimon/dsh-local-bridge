@@ -1,0 +1,5 @@
+- insert:
+    - id: local-bridge
+      name: '@local/dsh-local-bridge'
+      config:
+        port: 48761

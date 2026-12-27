@@ -1,0 +1,235 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DSH Local Session Bridge",
+    "version": "0.1.0",
+    "description": "Token-protected loopback HTTP API that submits tasks into the currently open DeepSeek Harness desktop session through the public Agent.followup() API. One task becomes one ordinary user message in that same session; no session is created."
+  },
+  "servers": [
+    { "url": "http://127.0.0.1:48761/v1", "description": "Default local bridge endpoint" }
+  ],
+  "security": [{ "bearerAuth": [] }],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Token shown in the DSH desktop panel 「本机会话桥接」 or stored in <package>/data/token."
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string" },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "TaskStatus": {
+        "type": "string",
+        "enum": ["queued", "submitted", "running", "completed", "failed", "cancelled"]
+      },
+      "Task": {
+        "type": "object",
+        "required": ["id", "status", "sessionId", "source", "createdAt", "updatedAt"],
+        "properties": {
+          "id": { "type": "string", "description": "Stable task identifier, e.g. task-<uuid>." },
+          "status": { "$ref": "#/components/schemas/TaskStatus" },
+          "sessionId": { "type": "string" },
+          "sessionTitle": { "type": ["string", "null"] },
+          "source": { "type": "string", "description": "Name of the calling local assistant." },
+          "prompt": { "type": "string", "description": "The task prompt as submitted by the external assistant." },
+          "queuePosition": { "type": ["integer", "null"], "description": "1-based position in this session's bridge queue while queued." },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "submittedAt": { "type": ["string", "null"], "format": "date-time" },
+          "startedAt": { "type": ["string", "null"], "format": "date-time" },
+          "finishedAt": { "type": ["string", "null"], "format": "date-time" },
+          "turn": { "type": ["integer", "null"] },
+          "result": { "type": ["string", "null"], "description": "Latest durable assistant text in this task's turn (up to 100000 chars)." },
+          "resultTruncated": { "type": "boolean" },
+          "error": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "properties": { "code": { "type": "string" }, "message": { "type": "string" } }
+              }
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Step" }
+          },
+          "stepsOmitted": { "type": "integer", "description": "Number of steps after the first 200 that were not included." }
+        }
+      },
+      "Step": {
+        "type": "object",
+        "required": ["kind", "seq", "time"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["assistant", "tool_call", "tool_result"] },
+          "seq": { "type": "integer" },
+          "time": { "type": "integer" },
+          "text": { "type": "string", "description": "Assistant text (truncated at 12000 chars)." },
+          "callId": { "type": ["string", "null"] },
+          "name": { "type": "string" },
+          "arguments": { "type": "string", "description": "Raw JSON arguments (truncated at 8000 chars)." },
+          "output": { "type": "string", "description": "Tool result text (truncated at 12000 chars)." },
+          "isError": { "type": "boolean" },
+          "truncated": { "type": "boolean" }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": ["string", "null"] },
+          "cwd": { "type": ["string", "null"] },
+          "status": { "type": ["string", "null"] },
+          "active": { "type": "boolean", "description": "True for the session currently receiving default tasks." },
+          "createdAt": { "type": ["string", "null"], "format": "date-time" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Liveness check",
+        "responses": {
+          "200": {
+            "description": "Bridge is reachable",
+            "content": { "application/json": { "schema": {
+              "type": "object",
+              "properties": {
+                "ok": { "type": "boolean" },
+                "service": { "type": "string" },
+                "version": { "type": "string" },
+                "port": { "type": "integer" },
+                "now": { "type": "string", "format": "date-time" }
+              }
+            } } }
+          },
+          "401": { "description": "Missing or invalid bearer token", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/sessions": {
+      "get": {
+        "summary": "List live desktop sessions available to the bridge",
+        "responses": {
+          "200": {
+            "description": "Current session and live sessions",
+            "content": { "application/json": { "schema": {
+              "type": "object",
+              "properties": {
+                "activeSessionId": { "type": ["string", "null"] },
+                "focusedSessionId": { "type": ["string", "null"] },
+                "activeSessionAvailable": { "type": "boolean" },
+                "sessions": { "type": "array", "items": { "$ref": "#/components/schemas/Session" } }
+              }
+            } } }
+          }
+        }
+      }
+    },
+    "/tasks": {
+      "post": {
+        "summary": "Submit a task to the currently open session (or an explicit live session)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object",
+            "required": ["prompt", "sessionId"],
+            "properties": {
+              "prompt": { "type": "string", "maxLength": 60000, "description": "The task text sent to the DSH session." },
+              "source": { "type": "string", "maxLength": 80, "default": "external", "description": "Caller name shown in the DSH transcript and task list." },
+              "sessionId": { "type": "string", "maxLength": 128, "description": "Required. A concrete live session id from GET /v1/sessions pins the target; the literal \"current\" explicitly resolves the currently open desktop session at submit time. Omitting sessionId is rejected." },
+              "idempotencyKey": { "type": "string", "maxLength": 200, "description": "Deduplicates repeated submissions of the same prompt and source." },
+              "waitMs": { "type": "integer", "minimum": 0, "maximum": 300000, "default": 0, "description": "If > 0, hold the HTTP response until the task finishes or this many milliseconds pass." }
+            }
+          } } }
+        },
+        "responses": {
+          "200": { "description": "Completed, failed, cancelled, or deduplicated task (when waitMs > 0 or deduplicated)" },
+          "202": { "description": "Task accepted and queued/submitted/running", "content": { "application/json": { "schema": {
+            "type": "object",
+            "properties": {
+              "task": { "$ref": "#/components/schemas/Task" },
+              "done": { "type": "boolean" },
+              "deduplicated": { "type": "boolean" },
+              "timedOut": { "type": "boolean" }
+            }
+          } } } },
+          "400": { "description": "invalid_session_id (missing/blank/unknown format) or another invalid field", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "401": { "description": "Unauthorized" },
+          "404": { "description": "session_not_live: the target session is not open in DSH" },
+          "409": { "description": "no_active_session (when sessionId is \"current\" and no visible session is available) or idempotency_conflict" },
+          "413": { "description": "Body exceeds 512 KiB" },
+          "415": { "description": "Content-Type is not application/json" }
+        }
+      },
+      "get": {
+        "summary": "List tasks (newest first)",
+        "parameters": [
+          { "name": "sessionId", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/TaskStatus" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 } },
+          { "name": "steps", "in": "query", "schema": { "type": "string", "enum": ["1"] }, "description": "Include steps in each task." }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching tasks",
+            "content": { "application/json": { "schema": {
+              "type": "object",
+              "properties": {
+                "tasks": { "type": "array", "items": { "$ref": "#/components/schemas/Task" } },
+                "count": { "type": "integer" }
+              }
+            } } }
+          }
+        }
+      }
+    },
+    "/tasks/{taskId}": {
+      "get": {
+        "summary": "Read one task with its execution steps",
+        "parameters": [{ "name": "taskId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Task detail", "content": { "application/json": { "schema": {
+            "type": "object", "properties": { "task": { "$ref": "#/components/schemas/Task" } }
+          } } } },
+          "404": { "description": "task_not_found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/tasks/{taskId}/wait": {
+      "get": {
+        "summary": "Long-poll until the task reaches a terminal status or the timeout passes",
+        "parameters": [
+          { "name": "taskId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "timeoutMs", "in": "query", "schema": { "type": "integer", "minimum": 0, "maximum": 300000, "default": 30000 } }
+        ],
+        "responses": {
+          "200": { "description": "Latest task snapshot and whether it is done or timed out", "content": { "application/json": { "schema": {
+            "type": "object",
+            "properties": {
+              "task": { "$ref": "#/components/schemas/Task" },
+              "done": { "type": "boolean" },
+              "timedOut": { "type": "boolean" }
+            }
+          } } } },
+          "404": { "description": "task_not_found" }
+        }
+      }
+    }
+  }
+}

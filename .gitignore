@@ -1,0 +1,18 @@
+# Local runtime data — may contain tokens, prompts, results and session/task history.
+# NEVER commit these; they are generated on first run.
+data/
+
+# Local profile/install backups made while developing or troubleshooting.
+.install-backup/
+
+# Dependencies and logs (the plugin itself has no runtime dependencies).
+node_modules/
+*.log
+*.tmp
+*.corrupt-*
+
+# Local environment files and OS/editor noise.
+.env
+.env.*
+.DS_Store
+Thumbs.db

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Local session bridge",
+    "description": "Adds a token-protected localhost HTTP API and a panel below the chat composer. Local assistants can submit tasks to the currently open DSH session; each task and its execution steps appear in that same conversation without creating a new session. Only live sessions can receive tasks, and the bridge token is kept in the plugin's data folder."
+  }
+}
