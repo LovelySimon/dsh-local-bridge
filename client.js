@@ -3,7 +3,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useId, useRef, useState } = React;
+    const { useEffect, useId, useLayoutEffect, useRef, useState } = React;
 
     const NS = 'dsh-local-bridge';
     const BASE = '/local-bridge';
@@ -138,13 +138,12 @@ window.__ModuleLoader__.load({
 
     const CSS = [
       '.dsh-lb{display:inline-flex;flex:0 1 auto;width:auto;max-width:100%;min-width:0;box-sizing:border-box;margin:0;vertical-align:middle;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px;line-height:1.45;text-align:left;}',
-      '.dsh-lb.is-open{flex:0 1 430px;width:430px;max-width:100%;}',
       '.dsh-lb *{box-sizing:border-box;}',
       '.dsh-lb__card{display:inline-flex;width:auto;max-width:100%;min-width:0;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:var(--dsw-alias-bg-layer-1);overflow:hidden;transition:border-color 140ms ease;}',
-      '.dsh-lb.is-open .dsh-lb__card{display:block;width:100%;border-radius:12px;}',
+      '.dsh-lb.is-open .dsh-lb__card{border-color:var(--dsw-alias-border-l2);}',
       '.dsh-lb__card:hover{border-color:var(--dsw-alias-border-l2);}',
       '.dsh-lb__summary{display:flex;align-items:center;gap:7px;width:auto;max-width:100%;min-height:30px;padding:4px 11px;border:0;border-radius:999px;background:transparent;color:inherit;font:inherit;line-height:1.4;text-align:left;white-space:nowrap;cursor:pointer;}',
-      '.dsh-lb.is-open .dsh-lb__summary{width:100%;min-height:34px;padding:8px 12px;border-radius:10px;}',
+      '.dsh-lb.is-open .dsh-lb__summary{background:var(--dsw-alias-bg-layer-2);}',
       '.dsh-lb__summary:hover{background:var(--dsw-alias-bg-layer-2);}',
       '.dsh-lb__summary:focus-visible,.dsh-lb__btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}',
       '.dsh-lb__summary:focus-visible{outline-offset:-2px;}',
@@ -154,10 +153,11 @@ window.__ModuleLoader__.load({
       '.dsh-lb__dot.is-error{background:var(--dsw-alias-state-error-primary);}',
       '.dsh-lb__name{flex:0 0 auto;font-weight:600;white-space:nowrap;}',
       '.dsh-lb__summary-text{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary);font-size:12px;}',
-      '.dsh-lb.is-open .dsh-lb__summary-text{flex:1 1 auto;}',
       '.dsh-lb__chevron{display:inline-flex;flex:0 0 auto;align-items:center;color:var(--dsw-alias-label-secondary);transition:transform 140ms ease;}',
       '.dsh-lb__chevron.is-open{transform:rotate(180deg);}',
-      '.dsh-lb__panel{display:flex;flex-direction:column;gap:12px;min-width:0;padding:12px 14px 14px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);}',
+      '.dsh-lb__panel{display:flex;flex-direction:column;gap:12px;min-width:0;box-sizing:border-box;padding:12px 14px 14px;overflow-y:auto;overscroll-behavior:contain;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px;line-height:1.45;text-align:left;border:1px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-l1));border-radius:12px;background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-1));box-shadow:var(--dsw-elevation-prominent,0 10px 30px rgba(0,0,0,.18));}',
+      '.dsh-lb__panel *{box-sizing:border-box;}',
+      '.dsh-lb__panel:focus{outline:none;}',
       '.dsh-lb__intro{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0;}',
       '.dsh-lb__intro-copy{min-width:0;}',
       '.dsh-lb__intro-title{margin:0 0 2px;font-weight:600;font-size:13px;}',
@@ -192,7 +192,7 @@ window.__ModuleLoader__.load({
       '.dsh-lb__task-error{grid-column:1 / -1;min-width:0;color:var(--dsw-alias-state-error-primary);font-size:11.5px;line-height:1.5;overflow-wrap:anywhere;word-break:break-word;}',
       '.dsh-lb__empty{padding:10px;border:1px dashed var(--dsw-alias-border-l2);border-radius:9px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.5;text-align:center;}',
       '.dsh-lb__foot{margin:0;color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:1.55;}',
-      '@media (max-width:640px){.dsh-lb.is-open{flex:1 1 100%;width:100%;}.dsh-lb__field{grid-template-columns:minmax(0,1fr);gap:4px;}.dsh-lb__intro{flex-direction:column;gap:6px;}.dsh-lb__tasks-head{flex-wrap:wrap;}.dsh-lb__task{grid-template-columns:auto minmax(0,1fr);}.dsh-lb__task-time{grid-column:1 / -1;}}',
+      '@media (max-width:640px){.dsh-lb__field{grid-template-columns:minmax(0,1fr);gap:4px;}.dsh-lb__intro{flex-direction:column;gap:6px;}.dsh-lb__tasks-head{flex-wrap:wrap;}.dsh-lb__task{grid-template-columns:auto minmax(0,1fr);}.dsh-lb__task-time{grid-column:1 / -1;}}',
       '@media (prefers-reduced-motion:reduce){.dsh-lb__card,.dsh-lb__chevron{transition:none;}}',
     ].join('\n');
 
@@ -208,15 +208,90 @@ window.__ModuleLoader__.load({
       const sessionId = props.sessionId;
       const [state, setState] = useState({ phase: 'loading', data: null, error: null });
       const [open, setOpen] = useState(false);
+      const [anchor, setAnchor] = useState(null);
       const [token, setToken] = useState(null);
       const [tokenBusy, setTokenBusy] = useState(false);
       const [copied, setCopied] = useState('');
       const [copyError, setCopyError] = useState('');
       const copiedTimer = useRef(null);
       const rootRef = useRef(null);
+      const summaryRef = useRef(null);
+      const panelRef = useRef(null);
+      // The host exposes a document-level portal so the expanded panel can float
+      // above the dock as a popover instead of changing the dock row's layout.
+      const Portal = typeof props.useDocumentPortal === 'function' ? props.useDocumentPortal() : null;
       const fallbackId = useRef(`panel-${Math.random().toString(36).slice(2)}`).current;
       const reactId = typeof useId === 'function' ? useId() : fallbackId;
       const panelId = `dsh-lb-${String(reactId).replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+      // Place the floating panel's bottom edge just above the dock pill and keep
+      // it inside the viewport. It grows upward; the composer and dock never move.
+      const placePanel = () => {
+        const node = rootRef.current;
+        if (!node) return;
+        const rect = node.getBoundingClientRect();
+        const gap = 8;
+        const margin = 12;
+        const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 1024;
+        const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 768;
+        const width = Math.min(430, Math.max(220, viewportWidth - margin * 2));
+        const centered = rect.left + rect.width / 2 - width / 2;
+        const left = Math.round(Math.min(Math.max(margin, centered), Math.max(margin, viewportWidth - width - margin)));
+        const bottom = Math.round(Math.max(margin, viewportHeight - rect.top + gap));
+        const maxHeight = Math.max(160, Math.round(viewportHeight - bottom - margin));
+        setAnchor(previous => (previous && previous.left === left && previous.bottom === bottom
+          && previous.width === width && previous.maxHeight === maxHeight
+          ? previous : { left, bottom, width, maxHeight }));
+      };
+
+      useLayoutEffect(() => {
+        if (!open) return undefined;
+        placePanel();
+        let frame = 0;
+        const schedule = () => {
+          if (frame) return;
+          frame = window.requestAnimationFrame(() => { frame = 0; placePanel(); });
+        };
+        const timer = window.setInterval(placePanel, 400);
+        window.addEventListener('resize', schedule);
+        window.addEventListener('scroll', schedule, true);
+        return () => {
+          window.removeEventListener('resize', schedule);
+          window.removeEventListener('scroll', schedule, true);
+          window.clearInterval(timer);
+          if (frame) window.cancelAnimationFrame(frame);
+        };
+      }, [open, sessionId]);
+
+      // Dismiss the popover on Escape or a pointer press outside both the pill
+      // and the floating panel. The portal renders into the document body.
+      useEffect(() => {
+        if (!open) return undefined;
+        const close = () => {
+          setOpen(false);
+          setToken(null);
+          setCopied('');
+          setCopyError('');
+        };
+        const onPointerDown = event => {
+          const target = event.target;
+          if (!(target instanceof Node)) return;
+          if (rootRef.current && rootRef.current.contains(target)) return;
+          if (panelRef.current && panelRef.current.contains(target)) return;
+          close();
+        };
+        const onKeyDown = event => {
+          if (event.key !== 'Escape') return;
+          close();
+          if (summaryRef.current) summaryRef.current.focus();
+        };
+        document.addEventListener('pointerdown', onPointerDown, true);
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+          document.removeEventListener('pointerdown', onPointerDown, true);
+          document.removeEventListener('keydown', onKeyDown);
+        };
+      }, [open]);
 
       // Only a dock that is actually laid out on screen may claim the bridge
       // target. Retained but hidden session views are skipped, and the visible
@@ -300,6 +375,7 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         setOpen(false);
+        setAnchor(null);
         setToken(null);
         setCopied('');
         setCopyError('');
@@ -404,64 +480,82 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const floating = open && anchor ? h('div', {
+        ref: panelRef,
+        id: panelId,
+        role: 'dialog',
+        'aria-label': t('panel.title'),
+        className: 'dsh-lb__panel',
+        tabIndex: -1,
+        style: {
+          position: 'fixed',
+          zIndex: 1100,
+          left: anchor.left,
+          bottom: anchor.bottom,
+          width: anchor.width,
+          maxHeight: anchor.maxHeight,
+        },
+      },
+        h('div', { className: 'dsh-lb__intro' },
+          h('div', { className: 'dsh-lb__intro-copy' },
+            h('p', { className: 'dsh-lb__intro-title' }, t('panel.title')),
+            h('p', { className: 'dsh-lb__intro-text' }, t('panel.description'))),
+          h('span', { className: `dsh-lb__badge ${badgeTone}` }, badge)),
+        h('div', { className: 'dsh-lb__fields' },
+          h('div', { className: 'dsh-lb__field' },
+            h('span', { className: 'dsh-lb__label' }, t('panel.apiLabel')),
+            h('code', { className: 'dsh-lb__value' }, data?.apiBase || t('panel.unavailableValue')),
+            h('div', { className: 'dsh-lb__actions' },
+              h('button', {
+                type: 'button', className: 'dsh-lb__btn', disabled: !data?.apiBase,
+                onClick: () => copyValue(data.apiBase, 'api'),
+              }, copied === 'api' ? t('panel.copied') : t('panel.copy')))),
+          h('div', { className: 'dsh-lb__field' },
+            h('span', { className: 'dsh-lb__label' }, t('panel.tokenLabel')),
+            h('code', { className: `dsh-lb__value${token ? '' : ' is-muted'}` }, token || t('panel.tokenHidden')),
+            h('div', { className: 'dsh-lb__actions' },
+              h('button', {
+                type: 'button', className: 'dsh-lb__btn', disabled: tokenBusy,
+                'aria-pressed': Boolean(token), onClick: toggleToken,
+              }, tokenBusy && !token ? t('panel.loading') : token ? t('panel.hideToken') : t('panel.showToken')),
+              h('button', {
+                type: 'button', className: 'dsh-lb__btn', disabled: tokenBusy, onClick: copyToken,
+              }, copied === 'token' ? t('panel.copied') : t('panel.copy'))))),
+        data?.listenError ? h('div', { className: 'dsh-lb__notice', role: 'alert' },
+          t('panel.listenFailed', { port: data.port, message: data.listenError })) : null,
+        notice ? h('div', { className: 'dsh-lb__notice', role: 'alert' }, notice) : null,
+        h('div', { className: 'dsh-lb__tasks' },
+          h('div', { className: 'dsh-lb__tasks-head' },
+            h('span', { className: 'dsh-lb__tasks-title' }, t('panel.recentTitle')),
+            h('span', { className: 'dsh-lb__tasks-count' }, t('panel.recentCount', { count: tasks.length }))),
+          tasks.length === 0
+            ? h('div', { className: 'dsh-lb__empty' }, t('panel.empty'))
+            : tasks.map(task => h('div', { className: 'dsh-lb__task', key: task.id },
+              h('span', { className: `dsh-lb__task-status is-${task.status}` }, t(STATUS_KEYS[task.status] || task.status)),
+              h('span', { className: 'dsh-lb__task-source', title: task.source }, task.source),
+              h('time', { className: 'dsh-lb__task-time', dateTime: task.createdAt }, formatTime(task.createdAt)),
+              h('div', { className: 'dsh-lb__task-prompt' }, task.promptPreview || ''),
+              task.error?.message ? h('div', { className: 'dsh-lb__task-error' }, task.error.message) : null))),
+        h('p', { className: 'dsh-lb__foot' }, t('panel.foot'))
+      ) : null;
+
       return h('div', { className: open ? 'dsh-lb is-open' : 'dsh-lb', ref: rootRef },
         h('style', null, CSS),
         h('div', { className: 'dsh-lb__card' },
           h('button', {
             type: 'button',
+            ref: summaryRef,
             className: 'dsh-lb__summary',
+            'aria-haspopup': 'dialog',
             'aria-expanded': open,
-            'aria-controls': panelId,
+            'aria-controls': open ? panelId : undefined,
             onClick: toggleOpen,
           },
           h('span', { className: `dsh-lb__dot ${tone}`, 'aria-hidden': true }),
           h('span', { className: 'dsh-lb__name' }, t('title')),
           h('span', { className: 'dsh-lb__summary-text', title: summary }, summary),
-          h('span', { className: `dsh-lb__chevron${open ? ' is-open' : ''}`, 'aria-hidden': true }, h(Chevron))),
-          open ? h('div', { className: 'dsh-lb__panel', id: panelId },
-            h('div', { className: 'dsh-lb__intro' },
-              h('div', { className: 'dsh-lb__intro-copy' },
-                h('p', { className: 'dsh-lb__intro-title' }, t('panel.title')),
-                h('p', { className: 'dsh-lb__intro-text' }, t('panel.description'))),
-              h('span', { className: `dsh-lb__badge ${badgeTone}` }, badge)),
-            h('div', { className: 'dsh-lb__fields' },
-              h('div', { className: 'dsh-lb__field' },
-                h('span', { className: 'dsh-lb__label' }, t('panel.apiLabel')),
-                h('code', { className: 'dsh-lb__value' }, data?.apiBase || t('panel.unavailableValue')),
-                h('div', { className: 'dsh-lb__actions' },
-                  h('button', {
-                    type: 'button', className: 'dsh-lb__btn', disabled: !data?.apiBase,
-                    onClick: () => copyValue(data.apiBase, 'api'),
-                  }, copied === 'api' ? t('panel.copied') : t('panel.copy')))),
-              h('div', { className: 'dsh-lb__field' },
-                h('span', { className: 'dsh-lb__label' }, t('panel.tokenLabel')),
-                h('code', { className: `dsh-lb__value${token ? '' : ' is-muted'}` }, token || t('panel.tokenHidden')),
-                h('div', { className: 'dsh-lb__actions' },
-                  h('button', {
-                    type: 'button', className: 'dsh-lb__btn', disabled: tokenBusy,
-                    'aria-pressed': Boolean(token), onClick: toggleToken,
-                  }, tokenBusy && !token ? t('panel.loading') : token ? t('panel.hideToken') : t('panel.showToken')),
-                  h('button', {
-                    type: 'button', className: 'dsh-lb__btn', disabled: tokenBusy, onClick: copyToken,
-                  }, copied === 'token' ? t('panel.copied') : t('panel.copy'))))),
-            data?.listenError ? h('div', { className: 'dsh-lb__notice', role: 'alert' },
-              t('panel.listenFailed', { port: data.port, message: data.listenError })) : null,
-            notice ? h('div', { className: 'dsh-lb__notice', role: 'alert' }, notice) : null,
-            h('div', { className: 'dsh-lb__tasks' },
-              h('div', { className: 'dsh-lb__tasks-head' },
-                h('span', { className: 'dsh-lb__tasks-title' }, t('panel.recentTitle')),
-                h('span', { className: 'dsh-lb__tasks-count' }, t('panel.recentCount', { count: tasks.length }))),
-              tasks.length === 0
-                ? h('div', { className: 'dsh-lb__empty' }, t('panel.empty'))
-                : tasks.map(task => h('div', { className: 'dsh-lb__task', key: task.id },
-                  h('span', { className: `dsh-lb__task-status is-${task.status}` }, t(STATUS_KEYS[task.status] || task.status)),
-                  h('span', { className: 'dsh-lb__task-source', title: task.source }, task.source),
-                  h('time', { className: 'dsh-lb__task-time', dateTime: task.createdAt }, formatTime(task.createdAt)),
-                  h('div', { className: 'dsh-lb__task-prompt' }, task.promptPreview || ''),
-                  task.error?.message ? h('div', { className: 'dsh-lb__task-error' }, task.error.message) : null))),
-            h('p', { className: 'dsh-lb__foot' }, t('panel.foot'))
-          ) : null
-        )
+          h('span', { className: `dsh-lb__chevron${open ? ' is-open' : ''}`, 'aria-hidden': true }, h(Chevron)))),
+        floating ? (Portal ? h(Portal, null, floating) : floating) : null
       );
     }
 
